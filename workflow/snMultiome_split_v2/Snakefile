@@ -82,7 +82,8 @@ rule all:
         "result_wSoupX/integration/6.integrated_SeuratObj_RLSI.rds",
         "result_wSoupX/integration_plot/4.integrated_umap_ATAC.pdf",
         "result_wSoupX/integration/7.integrated_SeuratObj_WNN_anno" + UMAP_res+ ".rds",
-        "secondary_analysis/7.integrated_SeuratObj_WNN_anno" + UMAP_res+ ".rds", "aggregate.complete"
+        "secondary_analysis/7.integrated_SeuratObj_WNN_anno" + UMAP_res+ ".rds"
+        ##, "aggregate.complete"
         #expand("result_wSoupX/seurat/preprocessed/{sample}_GEXobj_rawraw.rds",sample=SAMPLES),
 
 rule cellranger_untar:
@@ -113,7 +114,7 @@ rule soupxscrublet_per:
     output: "result_wSoupX/seurat/preprocessed/{sample}_GEXobj_raw.rds"
     params: sample_name="{sample}"
     shell: """
-        {program.Rscript} {scriptpath}/R/main/1.Multiome_preprocess_rawGEX_wSoupX_perSample.R --input_path {raw} --analysis_dir {analysis} --project_name {project} --sample {params.sample_name} --nCount_RNA_LL {nCount_RNA_LL} --nFeature_RNA_LL {nFeature_RNA_LL} --mt_UL {mt_UL} --res {UMAP_res}
+        {program.Rscript} {scriptpath}/R/main/1.Multiome_preprocess_rawGEX_wSoupX_perSample.R --input_path {raw} --analysis_dir {analysis} --project_name {project} --sample {params.sample_name} --nCount_RNA_LL {nCount_RNA_LL} --nFeature_RNA_LL {nFeature_RNA_LL} --mt_UL {mt_UL} --res {UMAP_res} --species {species}
     """
 
 rule rawGEXobjlist:
@@ -128,7 +129,7 @@ rule addATAC_per:
     output: "result_wSoupX/seurat/preprocessed/{sample}_GEXATACobj_raw.rds"
     params: sample_name="{sample}"
     shell: """
-        {program.Rscript} {scriptpath}/R/main/2.Multiome_preprocess_rawATAC_perSample.R {raw} {analysis} {project} {params.sample_name}
+        {program.Rscript} {scriptpath}/R/main/2.Multiome_preprocess_rawATAC_perSample.R {raw} {analysis} {project} {params.sample_name} {species}
     """
 
 rule addATACobjlist_QC:
@@ -165,7 +166,7 @@ rule MACS_consensus:
     input: "result_wSoupX/seurat/3.object_list_GEXATAC_filt.rds"
     output: "result_wSoupX/seurat/3.object_list_filtGEXATAC_consnsus.rds"
     shell: """
-       {program.Rscript} {scriptpath}/R/main/3.Multiome_preprocess_MACS_consensus.R {raw} {analysis}
+       {program.Rscript} {scriptpath}/R/main/3.Multiome_preprocess_MACS_consensus.R {raw} {analysis} {species}
 
     """
 

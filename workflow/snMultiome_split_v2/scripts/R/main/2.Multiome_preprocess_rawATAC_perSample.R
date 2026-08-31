@@ -3,6 +3,7 @@ input_path = as.character(args[1])
 working_dir = as.character(args[2])
 project_name = as.character(args[3])
 sample = as.character(args[4])
+species = as.character(args[5])
 #working_dir = "/data/CCRCCDI/analysis/ccrccdi4/Analysis_filtGEXATAC_split"
 #input_path = "/data/CCRCCDI/analysis/ccrccdi4/Analysis_filtGEXATAC_split/cellranger_output"
 #project_name = "ccdi4"
@@ -34,11 +35,24 @@ file_name = paste0(output_path,"/seurat/preprocessed/",obj_name)
 object = readRDS(file_name) 
 
 # extract gene annotations from EnsDb
-annotations <- GetGRangesFromEnsDb(ensdb = EnsDb.Hsapiens.v86)
+#annotations <- GetGRangesFromEnsDb(ensdb = EnsDb.Hsapiens.v86)
+# change to UCSC style since the data was mapped to hg38
+#seqlevels(annotations) <- paste0('chr', seqlevels(annotations))
+#genome(annotations) <- "hg38"
+library(EnsDb.Mmusculus.v79)
+if (species == "hg38") {
+  annotations <- GetGRangesFromEnsDb(ensdb = EnsDb.Hsapiens.v86)
+} else if (species == "mm10") {
+  print(species)
+  annotations <- GetGRangesFromEnsDb(ensdb = EnsDb.Mmusculus.v79) 
+}
 # change to UCSC style since the data was mapped to hg38
 seqlevels(annotations) <- paste0('chr', seqlevels(annotations))
-genome(annotations) <- "hg38"
-
+if (species == "hg38") {
+  genome(annotations) <- "hg38"
+} else if (species == "mm10"){
+  genome(annotations) <- "mm10"
+}
 frag.files <- paste0(input_path, "/",sample, '/outs/atac_fragments.tsv.gz')
 
 dataset = sample
@@ -58,7 +72,7 @@ frag.file = frag.files
 chrom_assay =CreateChromatinAssay(
         counts = atac_counts,
         sep = c(":", "-"),
-        genome = 'hg38',
+        genome = species,
         fragments = frag.file,
         min.cells=0,
         annotation = annotations
@@ -71,15 +85,21 @@ object = NucleosomeSignal(object)
   #TSS Enrichment score per cell
 object = TSSEnrichment(object,fast=FALSE)
   #Blacklist ratio and fraction reads in peaks
-object$blacklist_fraction = FractionCountsInRegion(object = object,assay = 'ATAC',regions = blacklist_hg38)
+if (species == "mm10") {
+  object$blacklist_fraction = FractionCountsInRegion(object = object,assay = 'ATAC',regions = blacklist_mm10)
+} else if (species == "hg38") {
+  object$blacklist_fraction = FractionCountsInRegion(object = object,assay = 'ATAC',regions = blacklist_hg38_unified)
+}
+
+#object$blacklist_fraction = FractionCountsInRegion(object = object,assay = 'ATAC',regions = blacklist_hg38)
 p1=DensityScatter(object, x = 'nCount_ATAC', y = 'TSS.enrichment', log_x = TRUE, quantiles = TRUE)
   #TSS enrihcment plot. Only works if TSS calculation above has fast=FALSE
 object$tss_group =ifelse(object$TSS.enrichment>2,">2","<2")
 p2=TSSPlot(object,group.by="tss_group")
   
   #Fragment length periodicity
-object$nucleosome_group = ifelse(object$nucleosome_signal > 2, "NS>2","NS<=2")
-p3=FragmentHistogram(object,group.by="nucleosome_group")
+#object$nucleosome_group = ifelse(object$nucleosome_signal > 2, "NS>2","NS<=2")
+#p3=FragmentHistogram(object,group.by="nucleosome_group")
   # FragmentHistogram(object,group.by="tss_group")
   
   
@@ -152,7 +172,7 @@ if (!is.null(p1)) {
     pdf(paste0(path_now,"/1.qc_before_filtering.pdf"),width=8,height = 6)
     print(p1+ggtitle(dataset))
     print(p2+ggtitle(dataset))
-    print(p3+ggtitle(dataset))
+    #print(p3+ggtitle(dataset))
     dev.off()
     pdf(paste0(path_now,"/1.qc_before_filtering_violinPlot.pdf"),width=12,height = 8)
     print(combined_p4)

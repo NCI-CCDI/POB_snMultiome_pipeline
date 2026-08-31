@@ -20,6 +20,8 @@ option_parser <- add_option(option_parser, "--mt_UL", type = "integer", default 
                             help = "Upper Limit for mt percentage")
 option_parser <- add_option(option_parser, "--res", type = "numeric", default = 0.8,
                             help = "Selection of resolution for UMAP")
+option_parser <- add_option(option_parser, "--species", type = "character", default = "hg38",
+                            help = "Species")
 opt <- parse_args(option_parser)
 
 working_dir = opt$analysis_dir
@@ -30,7 +32,7 @@ nCount_RNA_LL = opt$nCount_RNA_LL
 nFeature_RNA_LL = opt$nFeature_RNA_LL
 mt_UL = opt$mt_UL
 resolution = opt$res
-
+species = opt$species
 #working_dir = "/data/CCRCCDI/analysis/ccrccdi5/analysis_YW"
 #input_path = "/data/CCRCCDI/analysis/ccrccdi5/analysis_YW/cellranger_output"
 #project_name="ccrccdi5"
@@ -89,8 +91,8 @@ dataset = sample
 adj.matrix <- suppressWarnings(SoupCorrect(raw.input.list[[dataset]], filtered.input.list[[dataset]], contamination_rate=soup_rate))
 object <- CreateSeuratObject(adj.matrix, min.cells=0, min.features=0, project=dataset)
 adj.matrix_sparse  = as(adj.matrix, "CsparseMatrix")
-write10xCounts(paste0(
-  sample_result_path,"/10x_wSoupX"),adj.matrix_sparse,barcodes=colnames(adj.matrix),gene.id=rownames(adj.matrix))
+#write10xCounts(paste0(
+#  sample_result_path,"/10x_wSoupX"),adj.matrix_sparse,barcodes=colnames(adj.matrix),gene.id=rownames(adj.matrix))
 
 rna_counts <- filtered.input.list[[dataset]]$`Gene Expression`
 cat("The original total UMI for", dataset, sum(rna_counts),"\n")
@@ -98,8 +100,11 @@ cat("The after-SoupX total UMI is", sum(adj.matrix),"\n")
  
 
 # Create Seurat object
-object[['percent.mt']] <- PercentageFeatureSet(object, pattern='^MT-')
-object[['percent.rb']] <- PercentageFeatureSet(object, pattern='^RP[SL]')
+if(species=="hg38"){object[["percent.mt"]] <- PercentageFeatureSet(object, pattern = "^MT-")}
+if(species=="mm10"){object[["percent.mt"]] <- PercentageFeatureSet(object, pattern = "^mt-")}
+if(species=="hg38"){object[["percent.rb"]] <- PercentageFeatureSet(object, pattern = "^RP[SL]")}
+if(species=="mm10"){object[["percent.rb"]] <- PercentageFeatureSet(object, pattern = "^Rp[sl]")}
+
 object_filter_min =  object %>% subset(
   subset=
     nCount_RNA > nCount_RNA_LL  &

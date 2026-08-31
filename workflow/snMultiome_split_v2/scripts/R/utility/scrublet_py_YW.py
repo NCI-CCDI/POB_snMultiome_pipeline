@@ -51,27 +51,26 @@ def fit_Gaussian(data, mu1, sigma1, mu2, sigma2,doublet_rate,doublet_rate_adj,do
     pdf_v1 = norm.pdf(x, mu1, sigma1)
     pdf_v2 = norm.pdf(x, mu2, sigma2)
 
+
+    
     #print(pdf_v1)
     #print(pdf_v2)
     # Find the intersection point numerically
     max_attempts = 100
     attempt = 1
+    intersection = None
     while attempt <= max_attempts:
         try:
+            random.seed(42+attempt)
             intersection = root_scalar(difference, args=(mu1, sigma1, mu2, sigma2), bracket=[0, 1])
             # If the operation succeeds, break out of the loop
             break
         except ValueError:
             attempt += 1    # Increment the attempt counter
-    else:
+            random.seed(42+attempt) 
+    #else:
         # This block executes if the loop completes without a successful attempt
-        raise ValueError("Maximum attempts reached. Unable to find intersection.")
-    intersection_val = round(intersection.root,3)
-    cutoff_auto_val =  round(cutoff_auto,3)
-    # Print the intersection point
-    print("Intersection point:", intersection.root)
-    print ("Find intersection attempt:", attempt)
-    # Define the percentile value
+        #raise ValueError("Maximum attempts reached. Unable to find intersection.")
     percentile =  round(100 - doublet_rate * 100, 2)  # Example: 75th percentile
     percentile_adj = round(100 - doublet_rate_adj * 100, 2)
     # Compute the percentile score
@@ -79,8 +78,23 @@ def fit_Gaussian(data, mu1, sigma1, mu2, sigma2,doublet_rate,doublet_rate_adj,do
     print(f"{percentile}th percentile score:", percentile_score)
     percentile_score_adj = round(np.percentile(doublet_scores, percentile_adj),3)
     print(f"Adj {percentile_adj}th percentile score:", percentile_score_adj)
+    if intersection is None:
+        # If no solution found, fallback to a percentile calculation
+        intersection_val = percentile_score
+    else:
+        # Use the result from root_scalar
+        intersection_val = round(intersection.root, 3)
+    print("Intersection value:", intersection_val)
     
-    filter1 = doublet_scores[doublet_scores > intersection.root]
+    cutoff_auto_val =  round(cutoff_auto,3)
+    
+    # Print the intersection point
+    print("Intersection point:", intersection_val)
+    print ("Find intersection attempt:", attempt)
+    # Define the percentile value
+
+    
+    filter1 = doublet_scores[doublet_scores > intersection_val]
     print("filtered out by gmm cutoff:",len(filter1))
     filter2 = doublet_scores[doublet_scores > percentile_score]
     print("filtered out by percentile cutoff:",len(filter2))
@@ -100,7 +114,7 @@ def fit_Gaussian(data, mu1, sigma1, mu2, sigma2,doublet_rate,doublet_rate_adj,do
     plt.title(f'{sample}\nTwo Normal Distributions')
 
     plt.grid(False)
-    plt.axvline(intersection.root, color="red",label=f'intersection_{intersection_val}\n(Doublet:{len(filter1)})')
+    plt.axvline(intersection_val, color="red",label=f'intersection_{intersection_val}\n(Doublet:{len(filter1)})')
     plt.axvline(percentile_score_adj, color="red",linestyle='--', label=f'{percentile_adj}th Percentile_{percentile_score_adj}\n(Doublet:{len(filter4)})')
     plt.axvline(percentile_score, color="blue", label=f'{percentile}th Percentile_{percentile_score}\n(Doublet:{len(filter2)})')
     plt.axvline(cutoff_auto, color="blue",linestyle='--', label=f'scrublet auto threshold_{cutoff_auto_val}\n(Doublet:{len(filter3)})')
@@ -109,11 +123,11 @@ def fit_Gaussian(data, mu1, sigma1, mu2, sigma2,doublet_rate,doublet_rate_adj,do
     plt.subplots_adjust(bottom=0.3)
     #plt.legend(loc='upper right')
     #plt.show()
-    intersection_val =  round(intersection.root,3)
+    #intersection_val =  round(intersection.root,3)
     percentile_cutoff = percentile_score
     percentile_cutoff_adj = percentile_score_adj
     print("round to 3 decimal")
-    print(intersection.root, intersection_val, percentile_score, percentile_cutoff, percentile_score_adj, percentile_cutoff_adj)
+    print(intersection_val, intersection_val, percentile_score, percentile_cutoff, percentile_score_adj, percentile_cutoff_adj)
     return intersection_val, percentile_cutoff,percentile, percentile_cutoff_adj, percentile_adj, attempt, plt
 
 def combine_plot(fig1,fig2,sample,criteria,path):
@@ -129,7 +143,7 @@ def scrublet_py_YW(i, j, val, dim, expected_doublet_rate,doublet_rate_adj, min_c
 
     doublet_rate = expected_doublet_rate
     doublet_rate_adj = doublet_rate_adj
-    scrub = scr.Scrublet(data, expected_doublet_rate=doublet_rate, sim_doublet_ratio=int(sim_doublet_ratio), n_neighbors=int(n_neighbors))
+    scrub = scr.Scrublet(data, expected_doublet_rate=doublet_rate, sim_doublet_ratio=int(sim_doublet_ratio), n_neighbors=int(n_neighbors), random_state=0)
     doublet_scores, predicted_doublets = scrub.scrub_doublets(min_counts=int(min_counts), min_cells=int(min_cells), min_gene_variability_pctl=min_gene_variability_pctl, n_prin_comps=int(n_prin_comps))
     cutoff_auto = round(scrub.threshold_,3)
     n_cells=data.shape[0]
@@ -157,36 +171,6 @@ def scrublet_py_YW(i, j, val, dim, expected_doublet_rate,doublet_rate_adj, min_c
         sigma1 = round(np.sqrt(variances[1])*1.5 , 3)
         mean2 = round(means[0], 3)
         sigma2 = round(np.sqrt(variances[0]), 3)
-        
-#    while True:
-#        try:
-#            gmm = GaussianMixture(n_components=2)
-#            gmm.fit(score_data.reshape(-1, 1))
-#            # Get means and variances of the two components
-#            means = gmm.means_.flatten()
-#            variances = gmm.covariances_.flatten()
-#            # Known means and standard deviations of the two normal distributions
-#            mean1 = round(means[0], 3)
-#            sigma1 = round(np.sqrt(variances[0])*1.5 , 3)
-#            mean2 = round(means[1], 3)
-#            sigma2 = round(np.sqrt(variances[1]), 3)
-#            print(mean1, sigma1, mean2, sigma2)
-#        except Exception as e:
-#            # Handle any exceptions raised during fitting
-#            print(f"Error occurred: {e}")
-#            # Continue to the next iteration of the loop to retry
-#        # Check if the condition is met (mean2 < mean1)
-#        if mean2 > mean1:
-#            # If the condition is met, break out of the loop
-#            break
-#        else:
-#            if attempt == max_attempts:
-#                print("Attempt" + str(attempt) + "; Condition not met. STOPPED!!!")
-#                sys.exit()
-#            else:
-#                # If the condition is not met, print a message and continue trying
-#                print("Attempt" + str(attempt) + "; Condition not met. Retrying...")
-#                attempt += 1
     print(attempt)
     print(mean1,sigma1, mean2, sigma2)
     cutoff_gmm1, cutoff_percentile1,percentile,cutoff_percentile1_adj,percentile_adj,attempt2,plot1 = fit_Gaussian (score_data,mean1,sigma1,mean2,sigma2,doublet_rate,doublet_rate_adj,doublet_scores,cutoff_auto,sample)
@@ -230,7 +214,7 @@ def scrublet_py_YW(i, j, val, dim, expected_doublet_rate,doublet_rate_adj, min_c
     cutoff_final = cutoff_gmm1
     scr_cri = "gmm"
 #    if (attempt > 1 or attempt2 > 1):
-    if (attempt2 > 1) :
+    if (attempt2 > 10) :
       print("attempt fit:", attempt, "\n", "attempt intersection:",attempt2,"\n")
       cutoff_final = cutoff_percentile1_adj
       scr_cri = "percentile_adj"

@@ -29,7 +29,7 @@ for (s in samplelist) {
   peaks <- CallPeaks(obj, macs2.path = macs_path)
   # remove peaks on nonstandard chromosomes and in genomic blacklist regions
   peaks <- keepStandardChromosomes(peaks, pruning.mode = "coarse")
-  peaks <- subsetByOverlaps(x = peaks, ranges = blacklist_hg38_unified, invert = TRUE)
+  peaks <- subsetByOverlaps(x = peaks, ranges = blacklist_mm10, invert = TRUE)
   macs_peaks.list[[s]] = peaks
 }
 
@@ -85,4 +85,3 @@ for (s in samplelist){
 }
 
 saveRDS(con_object.list, paste0(output_path,"/seurat/3.object_list_filtGEXATAC_consnsus.rds"))
-
