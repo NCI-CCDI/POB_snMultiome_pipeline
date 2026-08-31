@@ -69,4 +69,3 @@ dev.off()
 pdf(paste0(plot_path,"/qc_before_filtering_point.pdf"),width=24, height= 10)
 print(pm2)
 dev.off()
-

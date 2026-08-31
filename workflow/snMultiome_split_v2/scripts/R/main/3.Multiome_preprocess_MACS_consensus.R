@@ -1,12 +1,14 @@
 args=commandArgs(trailingOnly=T)
 input_path = as.character(args[1])
 working_dir = as.character(args[2])
+species = as.character(args[3])
 #working_dir = "/data/CCRCCDI/analysis/ccrccdi4/03_Secondary_analysis/Multiome_analysis_Rproject/Snake"
 #input_path = "/data/CCRCCDI/analysis/ccrccdi4/02_PrimaryAnalysisOutput"
 cat(input_path,working_dir,"\n")
 setwd(working_dir)
 source('scripts/R/main/load_packages.R')
 
+library(EnsDb.Mmusculus.v79)
 output_path = paste0(working_dir,"/result_wSoupX")
 plot_path = paste0(output_path,"/qc_result_plot")
 sample_plot_path =  paste0(output_path,"/sample_result_plot")
@@ -29,8 +31,14 @@ for (s in samplelist) {
   peaks <- CallPeaks(obj, macs2.path = macs_path)
   # remove peaks on nonstandard chromosomes and in genomic blacklist regions
   peaks <- keepStandardChromosomes(peaks, pruning.mode = "coarse")
-  peaks <- subsetByOverlaps(x = peaks, ranges = blacklist_hg38_unified, invert = TRUE)
+  if (species == "hg38"){
+    peaks <- subsetByOverlaps(x = peaks, ranges = blacklist_hg38_unified, invert = TRUE)
+  } else if (species == "mm10"){
+    print(species)
+    peaks <- subsetByOverlaps(x = peaks, ranges = blacklist_mm10, invert = TRUE)
+  }
   macs_peaks.list[[s]] = peaks
+  #peaks <- subsetByOverlaps(x = peaks, ranges = blacklist_hg38_unified, invert = TRUE)
 }
 
 ## now create a unified set of peaks to quantify in each dataset
@@ -47,10 +55,21 @@ peak_file_name = paste0(output_path,"/seurat/3.ATAC_combined_peaks.rds")
 saveRDS(combined.peaks,peak_file_name)
 
 # extract gene annotations from EnsDb
-annotations <- GetGRangesFromEnsDb(ensdb = EnsDb.Hsapiens.v86)
-# change to UCSC style since the data was mapped to hg38
-seqlevels(annotations) <- paste0('chr', seqlevels(annotations))
-genome(annotations) <- "hg38"
+#annotations <- GetGRangesFromEnsDb(ensdb = EnsDb.Hsapiens.v86)
+## change to UCSC style since the data was mapped to hg38
+#seqlevels(annotations) <- paste0('chr', seqlevels(annotations))
+#genome(annotations) <- "hg38"
+
+if (species == "hg38") {
+  annotations <- GetGRangesFromEnsDb(ensdb = EnsDb.Hsapiens.v86)
+  # change to UCSC style since the data was mapped to hg38
+  seqlevels(annotations) <- paste0('chr', seqlevels(annotations))
+  genome(annotations) <- "hg38"
+} else if (species == "mm10") {
+  annotations <- GetGRangesFromEnsDb(ensdb = EnsDb.Mmusculus.v79) 
+  seqlevels(annotations) <- paste0('chr', seqlevels(annotations))
+  genome(annotations) <- "mm10"
+}
 
 #project = c("CCDI0268_TCU00389-0101-Rep1")
 con_object.list <- sapply(samplelist, function(project) {

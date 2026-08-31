@@ -96,7 +96,8 @@ RUN_SINGLEr_AVERAGE = function(obj,refFile,fineORmain){
   names(clustAnnot) = colnames(avg)
   names(clustAnnot) = gsub("SCT.g","",names(clustAnnot))
   
-  annotVect = clustAnnot[match(obj$wnn_clusters,names(clustAnnot))]
+  #annotVect = clustAnnot[match(obj$wnn_clusters,names(clustAnnot))]
+  annotVect = clustAnnot[match(obj$wsnn_res.1,names(clustAnnot))]
   names(annotVect) = colnames(obj)
   return(annotVect)
 }
